@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button, Modal, Select, Typography, message } from "antd";
 import {
   CloudServerOutlined,
@@ -76,6 +76,21 @@ const renderInlineCode = (text: string) =>
     ),
   );
 
+/**
+ * `currentExportRevision()` is a module variable, not store state, so a mounted
+ * Deploy only re-renders on source changes while a saved folder can go stale.
+ */
+const useExportRevision = (enabled: boolean) => {
+  const [revision, setRevision] = useState(currentExportRevision());
+  useEffect(() => {
+    if (!enabled) return;
+    const update = () => setRevision(currentExportRevision());
+    update();
+    return useAppStore.subscribe(update);
+  }, [enabled]);
+  return revision;
+};
+
 /** Step 7: Deploy — what to do with the agreement and the template, one card per option. */
 export const DeployView = () => {
   const [working, setWorking] = useState<string | null>(null);
@@ -85,7 +100,8 @@ export const DeployView = () => {
   const [instructionsOpen, setInstructionsOpen] = useState(false);
   const [messageApi, messageContext] = message.useMessage();
   const folderSaveSupported = canSaveToFolder();
-  const savedFolder = lastSaved?.revision === currentExportRevision() ? lastSaved : null;
+  const exportRevision = useExportRevision(lastSaved !== null);
+  const savedFolder = lastSaved?.revision === exportRevision ? lastSaved : null;
   const savedCommands = savedFolder ? buildSavedFolderCommands(savedFolder.name) : null;
 
   const copySavedCommand = async (editor: string, command: string) => {
